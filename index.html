@@ -44,13 +44,14 @@ dialog::backdrop{background:#06150f99}
 </head><body><main>
 <header><h1 id="shop"></h1><button id="set">⚙ সেটিংস</button></header>
 <div class="nav"><button id="prev" aria-label="আগের দিন">‹</button><div class="date"><span id="dl"></span><input type="date" id="day" aria-label="তারিখ"></div><button id="next" aria-label="পরের দিন">›</button></div>
-<section class="hero">সারাদিনে কাজের টাকা<b id="total"></b><div class="two"><div>সকাল–দুপুর<b id="am"></b></div><div>বিকেল–রাত<b id="pm"></b></div></div><small id="pend"></small></section>
+<section class="hero">সারাদিনে আসল আয় (ফি বাদে)<b id="total"></b><div class="two"><div>সকাল–দুপুর<b id="am"></b></div><div>বিকেল–রাত<b id="pm"></b></div></div><small id="pend"></small></section>
 <button id="bak" style="margin-top:10px" hidden>⚠ ব্যাকআপ নেওয়া হয়নি, এখানে চাপুন</button>
 <h2>বিকাশ</h2>
 <div class="card"><div class="li"><span>বিকাশে এখন আছে</span><b id="bk"></b></div><div class="li"><span>ক্যাশ বক্সে থাকার কথা</span><b id="cb"></b></div><div class="li"><span id="dn2"></span><b id="due" style="color:var(--pink)"></b></div></div>
 <div class="two acts" id="acts"></div>
 <h2>গত ৭ দিন</h2><div class="card"><div class="week" id="week"></div><small id="wsum" style="padding-bottom:10px"></small></div>
 <h2>এই দিনের হিসাব</h2><div class="card" id="list"></div>
+<h2>নোট</h2><div class="card" id="notes"></div><button id="nn" style="margin-top:10px">＋ নোট লিখুন</button>
 </main><div class="bar"><button id="rp">রিপোর্ট</button><button class="pri" data-k="close">টাকা গুনুন</button></div><dialog id="dlg"></dialog><input type="file" id="file" hidden>
 <script>
 const $=i=>document.getElementById(i),P=window.Capacitor&&Capacitor.Plugins||{},KEY='dokan-v2';
@@ -74,7 +75,7 @@ function walk(d){let box=d.box0||0,bk=d.bk0,due=0,base=d.bk0+box,exp=0,put=0,bad
   if(t.type==='put'){put+=a;box+=a}
   if(t.type==='hand'){bk-=a+t.ch;exp+=t.ch;put-=a}
   if(t.type==='give'){box-=a;put-=a}
-  if(t.type==='close'){r.total=t.mode==='new'?a+Math.max(0,box):a;r.work=r.total+bk-due-base+exp-put;
+  if(t.type==='close'){if(t.bkr!=null)bk=t.bkr;r.total=t.mode==='new'?a+Math.max(0,box):a;r.work=r.total+bk-due-base+exp-put;r.q={b0:base,now:r.total+bk-due,bk,due,exp,put};
    r.paid=t.pay?Math.max(0,Math.min(due,r.total)):0;due-=r.paid;const rest=r.total-r.paid,keep=t.home?Math.min(Math.max(0,due),rest):rest;r.home=rest-keep;r.keep=box=keep;base=keep+bk-due;
    const x=days[t.date]||(days[t.date]={am:0,pm:0,exp:0});x[t.shift]+=r.work;x.exp+=exp;exp=put=0}
   if(bk<0)bad='বিকাশে এত টাকা নেই। আগে “ভাই বিকাশে টাকা দিল” বা “কাস্টমার বিকাশে দিল” লিখুন।';
@@ -92,12 +93,14 @@ function render(){const a=agent();N.take=a+' টাকা দিল';N.pay=a+'�
  const w=walk(db),day=$('day').value,x=sumDay(w,day),rows=w.rows.filter(r=>r.t.date===day);
  $('shop').textContent=db.shop;$('dl').textContent=nice(day,{weekday:'short',day:'numeric',month:'long'});
  $('total').textContent=tk(x.am+x.pm);$('am').textContent=tk(x.am);$('pm').textContent=tk(x.pm);$('bk').textContent=tk(w.bk);$('cb').textContent=tk(w.box);$('due').textContent=tk(w.due);$('dn2').textContent=a+' পাবে';
- let last=-1;w.rows.forEach((r,i)=>{if(r.t.type==='close')last=i});$('pend').textContent=w.rows.length-1>last?'নতুন লেখা হিসাব পরের গণনায় যোগ হবে':'';
+ let last=-1;w.rows.forEach((r,i)=>{if(r.t.type==='close')last=i});$('pend').textContent=[x.exp?'খরচ '+tk(x.exp)+' · খরচ বাদে '+tk(x.am+x.pm-x.exp):'',w.rows.length-1>last?'নতুন লেখা হিসাব পরের গণনায় যোগ হবে':''].filter(Boolean).join(' — ');
  $('acts').innerHTML=[['take','বিকাশে ঢুকলো'],['pay','পাওনা শোধ'],['fee','বিকাশ থেকে'],['hand','শুধু টাকা সরানো'],['cust','কাজের বিল'],['out','তুলে বক্সে রাখলাম'],['exp','ক্যাশ বক্স থেকে'],['put','কাজের আয় নয়']].map(([k,h])=>`<button data-k="${k}">${esc(N[k])}<small>${h}</small></button>`).join('');
  const ds=[6,5,4,3,2,1,0].map(n=>move(day,-n)),v=ds.map(d=>{const y=sumDay(w,d);return y.am+y.pm}),max=Math.max(1,...v);
  $('week').innerHTML=ds.map((d,i)=>`<button data-d="${d}" class="${d===day?'on':''}" aria-label="${nice(d)} ${tk(v[i])}"><i><u style="height:${Math.max(0,v[i])/max*100}%"></u></i><span>${['রবি','সোম','মঙ্গল','বুধ','বৃহঃ','শুক্র','শনি'][new Date(d+'T12:00').getDay()]}</span></button>`).join('');
  $('wsum').textContent='৭ দিনে মোট কাজ '+tk(v.reduce((p,q)=>p+q,0));
  $('list').innerHTML=rows.reverse().map(r=>`<div class="li" data-id="${r.t.id}"><span>${esc(N[r.t.type])}<small>${esc(r.t.time+' · '+info(r))}</small></span><b>${tk(r.total??r.t.amt)}</b></div>`).join('')||'<div class="li"><span>এখনো কিছু লেখা হয়নি।<small>বেলা শেষে নিচের “টাকা গুনুন” চাপুন।</small></span></div>';
+ const ns=(db.notes||[]).filter(n=>n.date===day||n.open).sort((a,b)=>(!!b.open-!!a.open)||(b.date+b.time).localeCompare(a.date+a.time));
+ $('notes').innerHTML=ns.map(n=>`<div class="li" data-nid="${n.id}"><span>${esc(n.text)}<small>${n.open?'⏳ বাকি · ':''}${nice(n.date,{day:'numeric',month:'short'})} ${esc(n.time)}</small></span>${n.open?`<button data-done="${n.id}" style="width:auto;min-height:40px">✓ হয়েছে</button>`:''}</div>`).join('')||'<div class="li"><span>কোনো নোট নেই।<small>ধার, কেউ কিছু দিয়ে গেলে বা জরুরি কথা এখানে লিখে রাখুন।</small></span></div>';
  let b=0;try{b=+localStorage.getItem('dokan-bk')||0}catch(e){}$('bak').hidden=db.tx.length<10||Date.now()-b<7*864e5}
 const close=()=>$('dlg').close();
 function open(h){$('dlg').oninput=$('dlg').onchange=null;$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()}
@@ -115,20 +118,29 @@ function form(type,old){const C=type==='close',t=old||{id:Date.now().toString(36
  if(type==='out'||type==='hand')h+=field('ch',type==='hand'?'পাঠানোর চার্জ (না থাকলে ফাঁকা)':'ক্যাশ আউট চার্জ',t.ch||'');
  if(C){h+=`<label for="sh">কোন বেলা</label><select id="sh"><option value="am">সকাল–দুপুর</option><option value="pm">বিকেল–রাত</option></select>`;
   if(before.due>0)h+=`<label>${esc(agent())} পাবে ${tk(before.due)}</label>`+radio('py','','পরে দেব',!t.pay)+radio('py','1','এখনই এই টাকা থেকে শোধ দিলাম',t.pay);
+  h+=field('bkn','বিকাশে এখন কত আছে (ফাঁকা রাখলে অ্যাপের হিসাব: '+tk(before.bk)+')',t.bkr==null?'':t.bkr);
   h+='<label>বাকি টাকা কোথায়?</label>'+radio('hm','','ক্যাশ বক্সেই থাকলো',!t.home)+radio('hm','1','বাড়ি নিলাম (বাকি পাওনা থাকলে সেটা বক্সে রেখে)',t.home)+'<div id="pv"></div>'}
  open(h+btns+(old?'<div class="two"><button id="del">মুছে ফেলুন</button></div>':''));
- const make=()=>{const n={...t,amt:num($('amt').value),ch:$('ch')?num($('ch').value):0,note:$('note').value.trim()};if(C){n.shift=$('sh').value;n.mode=pick('md')||'all';n.pay=!!pick('py');n.home=!!pick('hm')}return n};
+ const make=()=>{const n={...t,amt:num($('amt').value),ch:$('ch')?num($('ch').value):0,note:$('note').value.trim()};if(C){n.shift=$('sh').value;n.mode=pick('md')||'all';n.pay=!!pick('py');n.home=!!pick('hm');const bv=$('bkn').value.trim();n.bkr=bv===''?null:num(bv)}return n};
  const result=n=>walk({...db,tx:[...prior,n]}).rows.at(-1);
- const show=()=>{const n=make();if(had&&!pick('md'))return $('pv').textContent='উপরে বেছে নিন: কী গুনছেন?';if($('amt').value.trim()===''||isNaN(n.amt))return $('pv').textContent='টাকা লিখলে হিসাব এখানে দেখাবে';const r=result(n);$('pv').textContent='এই বেলার কাজ: '+tk(r.work)+(r.paid?'\nশোধ: '+tk(r.paid):'')+(r.home?'\nবাড়ি যাবে: '+tk(r.home):'')+'\nবক্সে থাকবে: '+tk(r.keep)};
+ const show=()=>{const n=make();if(had&&!pick('md'))return $('pv').textContent='উপরে বেছে নিন: কী গুনছেন?';if($('amt').value.trim()===''||isNaN(n.amt)||isNaN(n.bkr))return $('pv').textContent='টাকা লিখলে হিসাব এখানে দেখাবে';const r=result(n);const q=r.q;$('pv').textContent='এখন মোট: বক্স '+tk(r.total)+' + বিকাশ '+tk(q.bk)+' − ভাইয়ের পাওনা '+tk(q.due)+' = '+tk(q.now)+'\nআগের গণনায় মোট ছিল: '+tk(q.b0)+(q.exp?'\nখরচ (যোগ): '+tk(q.exp):'')+(q.put?'\nবাইরের টাকা (বাদ): '+tk(q.put):'')+(r.work<0?'\n⚠ হিসাবের চেয়ে '+tk(-r.work)+' কম মিলছে। ভাইকে টাকা দিলে “পাওনা শোধ”, খরচ করলে “ক্যাশ বক্স থেকে” আগে লিখুন।':'')+'\n──────\nএই বেলার কাজ: '+tk(r.work)+(r.paid?'\nশোধ: '+tk(r.paid):'')+(r.home?'\nবাড়ি যাবে: '+tk(r.home):'')+'\nবক্সে থাকবে: '+tk(r.keep)};
  if(C){$('sh').value=t.shift;const ins=[...$('dlg').querySelectorAll('[data-n]')];ins.forEach(i=>i.oninput=()=>$('amt').value=ins.reduce((s,x)=>s+(num(x.value)||0)*x.dataset.n,0));$('dlg').oninput=$('dlg').onchange=show;show()}else $('dlg').oninput=$('dlg').onchange=null;
  $('x').onclick=close;
  $('ok').onclick=()=>{const n=make();
   if(C&&had&&!pick('md'))return alert('আগে বেছে নিন: বক্সের সব টাকা, নাকি শুধু নতুন টাকা?');
-  if($('amt').value.trim()===''||isNaN(n.amt)||isNaN(n.ch)||(!C&&!n.amt))return alert('সঠিক টাকা লিখুন (পূর্ণ সংখ্যা)।');
+  if($('amt').value.trim()===''||isNaN(n.amt)||isNaN(n.ch)||(C&&isNaN(n.bkr))||(!C&&!n.amt))return alert('সঠিক টাকা লিখুন (পূর্ণ সংখ্যা)।');
   if(C&&result(n).work<0&&!confirm('কাজের টাকা '+tk(result(n).work)+' আসছে। কোনো খরচ বা শোধ লিখতে বাদ গেছে, অথবা গোনায় ভুল হতে পারে। তবুও সেভ করবেন?'))return;
   commit({...db,tx:old?db.tx.map(x=>x.id===n.id?n:x):[...db.tx,n]})};
  if(old)$('del').onclick=()=>{if(confirm('এটি মুছবেন?'))commit({...db,tx:db.tx.filter(x=>x.id!==t.id)})}}
 document.addEventListener('click',e=>{const k=e.target.closest('[data-k]');if(k)form(k.dataset.k);const d=e.target.closest('[data-d]');if(d){$('day').value=d.dataset.d;render()}});
+function setNotes(a){if(save({...db,notes:a}))render()}
+function noteForm(old){const n=old||{id:Date.now().toString(36),date:$('day').value,time:new Date().toTimeString().slice(0,5),text:'',open:false};
+ open('<h2>'+(old?'নোট দেখুন/বদলান':'নতুন নোট')+'</h2><label for="nt">কী লিখে রাখবেন? (কে কী দিল, কার কাছে ধার, কী বলে গেল)</label><textarea id="nt" rows="5" style="width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px">'+esc(n.text)+'</textarea><label class="opt"><input type="checkbox" id="no"'+(n.open?' checked':'')+'><span>বাকি আছে / মনে রাখতে হবে</span></label>'+btns+(old?'<div class="two"><button id="del">মুছে ফেলুন</button></div>':''));
+ $('x').onclick=close;
+ $('ok').onclick=()=>{const text=$('nt').value.trim();if(!text)return alert('কিছু লিখুন।');const m={...n,text:text.slice(0,500),open:$('no').checked};setNotes(old?db.notes.map(x=>x.id===m.id?m:x):[...(db.notes||[]),m]);close()};
+ if(old)$('del').onclick=()=>{if(confirm('এই নোট মুছবেন?')){setNotes(db.notes.filter(x=>x.id!==n.id));close()}}}
+$('nn').onclick=()=>noteForm();
+$('notes').onclick=e=>{const d=e.target.closest('[data-done]');if(d)return setNotes(db.notes.map(n=>n.id===d.dataset.done?{...n,open:false}:n));const el=e.target.closest('[data-nid]');if(el)noteForm(db.notes.find(n=>n.id===el.dataset.nid))};
 $('list').onclick=e=>{const el=e.target.closest('[data-id]');if(el){const t=db.tx.find(x=>x.id===el.dataset.id);form(t.type,t)}};
 function pdf(from,to,R){const pages=[];let c,g,y;
  const text=(s,x,yy,max,size=28,color='#13241d',align='left',b='')=>{g.font=b+' '+size+'px sans-serif';g.fillStyle=color;g.textAlign=align;g.fillText(s,x,yy,max)};
@@ -143,11 +155,13 @@ function pdf(from,to,R){const pages=[];let c,g,y;
  row(['সর্বমোট',tk(R.am),tk(R.pm),tk(R.exp),tk(R.sum)],{bg:'#e6f2ec',b:1});
  const pair=(l,v,b)=>{need(52);text(l,80,y+34,760,28,'#13241d','left',b?'bold':'');text(v,1160,y+34,300,28,'#13241d','right','bold');box(60,y+50,1120,2,'#e0e8e4');y+=52};
  const title=s=>{need(150);y+=34;text(s,60,y+30,1100,34,'#c2185b','left','bold');y+=54};
- title('বিকাশ');pair(N.take,tk(R.take));pair(N.pay,tk(R.pay));pair('অনলাইন ফি দিলাম',tk(R.fee));pair('কাস্টমার বিকাশে দিল',tk(R.cust));if(R.hand)pair('মালিকের বিকাশে পাঠালাম (খরচ নয়)',tk(R.hand));pair(nice(to)+' শেষে বিকাশে ছিল',tk(R.bk),1);pair(nice(to)+' শেষে '+agent()+' পাবে',tk(R.due),1);
+ title('খরচের হিসাব');pair('দোকানের খরচ',tk(R.shopx));pair('অনলাইন ফি (আয় থেকে আগেই বাদ)',tk(R.fee));pair('ক্যাশ আউট/পাঠানোর চার্জ',tk(R.chg));title('বিকাশ');pair(N.take,tk(R.take));pair(N.pay,tk(R.pay));pair('কাস্টমার বিকাশে দিল',tk(R.cust));if(R.hand)pair('মালিকের বিকাশে পাঠালাম (খরচ নয়)',tk(R.hand));pair(nice(to)+' শেষে বিকাশে ছিল',tk(R.bk),1);pair(nice(to)+' শেষে '+agent()+' পাবে',tk(R.due),1);
  title('বিস্তারিত লেনদেন');
  for(const r of R.rows){g.font='28px sans-serif';const lines=[''];
   for(const ch of new Intl.Segmenter('bn').segment(nice(r.t.date,{day:'numeric',month:'short'})+' '+r.t.time+' · '+N[r.t.type]+(info(r)?' · '+info(r):''))){const l=lines[lines.length-1]+ch.segment;if(g.measureText(l).width>840)lines.push(ch.segment);else lines[lines.length-1]=l}
   need(lines.length*42+20);text(tk(r.total??r.t.amt),1160,y+34,220,28,'#13241d','right','bold');for(const l of lines){text(l,80,y+34,840);y+=42}box(60,y+8,1120,2,'#e0e8e4');y+=14}
+ if(R.notes.length){title('নোট');const wrap=s=>{g.font='28px sans-serif';const L=[''];for(const ch of new Intl.Segmenter('bn').segment(s)){const l=L[L.length-1]+ch.segment;if(g.measureText(l).width>1040)L.push(ch.segment);else L[L.length-1]=l}return L};
+  for(const n of R.notes){const L=wrap(nice(n.date,{day:'numeric',month:'short'})+' '+n.time+(n.open?' [বাকি] ':' ')+'· '+n.text.replace(/\s+/g,' '));need(L.length*42+20);for(const l of L){text(l,80,y+34,1060);y+=42}box(60,y+8,1120,2,'#e0e8e4');y+=14}}
  pages.forEach((p,i)=>{g=p.getContext('2d');text('পৃষ্ঠা '+bn(i+1)+' / '+bn(pages.length),620,1730,400,22,'#5a6b64','center')});
  const o=['<</Type/Catalog/Pages 2 0 R>>',''],kids=[];
  for(const c of pages){const j=atob(c.toDataURL('image/jpeg',.9).split(',')[1]),n=o.length+1,s='q 595 0 0 842 0 0 cm /I Do Q';kids.push(n+' 0 R');
@@ -166,19 +180,23 @@ function range(from,to){const pre=walk({...db,tx:db.tx.filter(t=>t.date<from)});
  const R={rows,bk:w.bk,due:w.due,am:0,pm:0,exp:0,take:0,pay:0,fee:0,cust:0,days:Object.keys(w.days).filter(d=>d>=from).sort().map(d=>({d,...w.days[d]}))};
  for(const d of R.days){R.am+=d.am;R.pm+=d.pm;R.exp+=d.exp}R.sum=R.am+R.pm;
  for(const r of rows)if(['take','pay','fee','cust'].includes(r.t.type))R[r.t.type]+=r.t.amt;for(const r of rows)R.pay+=r.paid||0;
- Object.assign(R,{bk0:pre.bk,box:w.box,out:0,hand:0,give:0,shopx:0,home:0});
- for(const{t,home}of rows){if(t.type==='out')R.out+=t.amt+t.ch;if(t.type==='hand')R.hand+=t.amt+t.ch;if(t.type==='give')R.give+=t.amt;if(t.type==='exp')R.shopx+=t.amt;R.home+=home||0}
+ Object.assign(R,{bk0:pre.bk,box:w.box,out:0,hand:0,give:0,shopx:0,home:0,chg:0});
+ for(const{t,home}of rows){if(t.type==='out')R.out+=t.amt+t.ch;if(t.type==='hand')R.hand+=t.amt+t.ch;if(t.type==='give')R.give+=t.amt;if(t.type==='exp')R.shopx+=t.amt;if(t.type==='out'||t.type==='hand')R.chg+=t.ch;R.home+=home||0}
+ R.notes=(db.notes||[]).filter(n=>n.date>=from&&n.date<=to).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
  return R}
 function report(from,to){if(!from||!to)return;if(from>to)[from,to]=[to,from];const R=range(from,to),end=$('day').value;
- open(`<h2>রিপোর্ট</h2><div class="chips">${[['১ দিন',0],['২ দিন',1],['৩ দিন',2],['৭ দিন',6],['১৫ দিন',14],['এই মাস','m']].map(([l,n])=>`<button data-n="${n}">${l}</button>`).join('')}</div><div class="two"><label>শুরু<input type="date" id="f" value="${from}"></label><label>শেষ<input type="date" id="t" value="${to}"></label></div><div class="hero" style="margin-top:12px">${nice(from)}${from===to?'':' – '+nice(to)}<b>${tk(R.sum)}</b><small>খরচ ${tk(R.exp)} · থাকলো ${tk(R.sum-R.exp)}</small></div><div class="card" style="margin-top:10px">${R.days.map(d=>`<div class="li"><span>${nice(d.d,{day:'numeric',month:'long'})}<small>সকাল ${tk(d.am)} · রাত ${tk(d.pm)}</small></span><b>${tk(d.am+d.pm)}</b></div>`).join('')||'<div class="li">এই সময়ে কোনো গণনা নেই।</div>'}</div>${R.hand?`<small style="margin-top:10px">মালিকের বিকাশে পাঠানো হয়েছে ${tk(R.hand)}। এটা খরচ বা ক্ষতি নয়, শুধু টাকার জায়গা বদলেছে।</small>`:''}<div class="two"><button id="x">বন্ধ</button><button class="pri" id="mk">PDF বানান</button></div>`);
+ open(`<h2>রিপোর্ট</h2><div class="chips">${[['১ দিন',0],['২ দিন',1],['৩ দিন',2],['৭ দিন',6],['১৫ দিন',14],['এই মাস','m']].map(([l,n])=>`<button data-n="${n}">${l}</button>`).join('')}</div><div class="two"><label>শুরু<input type="date" id="f" value="${from}"></label><label>শেষ<input type="date" id="t" value="${to}"></label></div><div class="hero" style="margin-top:12px">${nice(from)}${from===to?'':' – '+nice(to)}<b>${tk(R.sum)}</b><small>খরচ ${tk(R.exp)} (দোকান ${tk(R.shopx)} · চার্জ ${tk(R.chg)}) · থাকলো ${tk(R.sum-R.exp)}${R.days.length>1?' · গড় '+tk(Math.round(R.sum/R.days.length))+'/দিন':''}</small></div><div class="card" style="margin-top:10px">${R.days.map(d=>`<div class="li"><span>${nice(d.d,{day:'numeric',month:'long'})}<small>সকাল ${tk(d.am)} · রাত ${tk(d.pm)}</small></span><b>${tk(d.am+d.pm)}</b></div>`).join('')||'<div class="li">এই সময়ে কোনো গণনা নেই।</div>'}</div>${R.notes.length?'<h2>নোট</h2><div class="card">'+R.notes.map(n=>`<div class="li"><span>${esc(n.text)}<small>${nice(n.date,{day:'numeric',month:'short'})} ${esc(n.time)}${n.open?' · বাকি আছে':''}</small></span></div>`).join('')+'</div>':''}${R.hand?`<small style="margin-top:10px">মালিকের বিকাশে পাঠানো হয়েছে ${tk(R.hand)}। এটা খরচ বা ক্ষতি নয়, শুধু টাকার জায়গা বদলেছে।</small>`:''}<div class="two"><button id="x">বন্ধ</button><button class="pri" id="mk">PDF বানান</button></div>`);
  $('x').onclick=close;$('f').onchange=$('t').onchange=()=>report($('f').value,$('t').value);
  $('dlg').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=b.dataset.n;report(n==='m'?end.slice(0,8)+'01':move(end,-n),end)});
  $('mk').onclick=()=>output(`hisab-${from}-${to}-${Date.now()%100000}.pdf`,pdf(from,to,R))}
 $('rp').onclick=()=>report($('day').value,$('day').value);
 async function backup(){const name='dokan-backup-'+iso(new Date)+'.json',s=JSON.stringify(db);try{P.Share?await share(name,s,{encoding:'utf8'}):web(name,'data:application/json,'+encodeURIComponent(s));localStorage.setItem('dokan-bk',Date.now());render()}catch(e){}}
 $('bak').onclick=backup;
-$('set').onclick=()=>{open('<h2>সেটিংস</h2>'+field('sn','দোকানের নাম',db.shop,'text')+field('ag','বিকাশওয়ালা ভাইয়ের নাম',db.agent||'','text')+field('sb','অ্যাপ শুরুর সময় বিকাশে নিজের টাকা',db.bk0)+field('bx','অ্যাপ শুরুর সময় ক্যাশ বক্সে যা ছিল',db.box0||0)+'<label for="th">থিম</label><select id="th"><option value="">দিন (আলো)</option><option value="1">রাত (অন্ধকার)</option></select>'+btns+'<div class="two"><button id="ex">ব্যাকআপ নিন</button><button id="im">ব্যাকআপ আনুন</button></div>');
- $('th').value=db.dark?'1':'';$('x').onclick=close;$('ex').onclick=backup;$('im').onclick=()=>$('file').click();
+$('set').onclick=()=>{open('<h2>সেটিংস</h2>'+field('sn','দোকানের নাম',db.shop,'text')+field('ag','বিকাশওয়ালা ভাইয়ের নাম',db.agent||'','text')+field('sb','অ্যাপ শুরুর সময় বিকাশে নিজের টাকা',db.bk0)+field('bx','অ্যাপ শুরুর সময় ক্যাশ বক্সে যা ছিল',db.box0||0)+'<label for="th">থিম</label><select id="th"><option value="">দিন (আলো)</option><option value="1">রাত (অন্ধকার)</option></select>'+btns+'<div class="two"><button id="ex">ব্যাকআপ নিন</button><button id="im">ব্যাকআপ আনুন</button></div><h2>মুছে ফেলা</h2><div class="two"><button id="rd">এই দিনের হিসাব মুছুন</button><button id="ra" style="color:var(--pink)">সব হিসাব মুছুন</button></div>');
+ $('th').value=db.dark?'1':'';$('x').onclick=close;$('ex').onclick=backup;
+ $('rd').onclick=()=>{const d=$('day').value,n=db.tx.filter(t=>t.date===d).length;if(!n)return alert('এই দিনে কোনো হিসাব নেই।');if(confirm(nice(d)+' এর '+bn(n)+'টি হিসাব মুছবেন? পরের দিনের হিসাবও বদলে যেতে পারে।'))commit({...db,tx:db.tx.filter(t=>t.date!==d)})};
+ $('ra').onclick=()=>{if(!db.tx.length)return alert('মোছার মতো কোনো হিসাব নেই।');if(!confirm('সব হিসাব মুছে যাবে। আগে ব্যাকআপ নিয়েছেন?\n(না নিলে “বাতিল” চেপে আগে ব্যাকআপ নিন)'))return;if(!confirm('শেষবার জিজ্ঞাসা: সত্যিই '+bn(db.tx.length)+'টি হিসাব মুছবেন? এটা ফেরানো যাবে না।'))return;commit({...db,tx:[]});alert('সব হিসাব মুছে গেছে। শুরুর টাকা লাগলে সেটিংসে ঠিক করে নিন।')};
+ $('im').onclick=()=>$('file').click();
  $('ok').onclick=()=>{const b=num($('sb').value),bx=num($('bx').value);if(isNaN(b)||isNaN(bx))return alert('সঠিক টাকা লিখুন।');commit({...db,shop:$('sn').value.trim()||'আমার দোকান',agent:$('ag').value.trim().slice(0,20),dark:!!$('th').value,bk0:b,box0:bx})}};
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!valid(d))throw 0;if(!confirm('এখনকার সব হিসাব বদলে যাবে। চালাবেন?'))return;locked=false;if(save(d)){close();render()}}catch(x){alert('সঠিক ব্যাকআপ ফাইল নয়।')}};
 $('day').value=iso(new Date);$('day').onchange=()=>{if(!$('day').value)$('day').value=iso(new Date);render()};
