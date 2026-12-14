@@ -72,6 +72,7 @@ jobs:
           EOF
           sed -i 's#@mipmap/ic_launcher_round#@drawable/app_icon#; s#@mipmap/ic_launcher"#@drawable/app_icon"#' AndroidManifest.xml
           grep -q '@drawable/app_icon' AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/><application android:requestLegacyExternalStorage="true"#' AndroidManifest.xml
 
       - name: Build
         run: |
