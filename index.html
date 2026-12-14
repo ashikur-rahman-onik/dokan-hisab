@@ -54,7 +54,7 @@ dialog::backdrop{background:#06150f99}
 </main><div class="bar"><button id="rp">রিপোর্ট</button><button class="pri" data-k="close">টাকা গুনুন</button></div><dialog id="dlg"></dialog><input type="file" id="file" hidden>
 <script>
 const $=i=>document.getElementById(i),P=window.Capacitor&&Capacitor.Plugins||{},KEY='dokan-v2';
-const N={close:'ক্যাশ গণনা',take:'ভাই বিকাশে টাকা দিল',fee:'অনলাইন ফি দিলাম',pay:'ভাইকে ক্যাশ দিলাম',cust:'কাস্টমার বিকাশে দিল',out:'বিকাশ ক্যাশ আউট',exp:'দোকানের খরচ',put:'বাইরের টাকা বক্সে'};
+const N={close:'ক্যাশ গণনা',take:'ভাই বিকাশে টাকা দিল',fee:'অনলাইন ফি দিলাম',pay:'ভাইকে ক্যাশ দিলাম',cust:'কাস্টমার বিকাশে দিল',out:'বিকাশ ক্যাশ আউট',exp:'দোকানের খরচ',put:'বাইরের টাকা বক্সে',hand:'বাকি টাকা মালিকের বিকাশে',give:'মালিককে ক্যাশ দিলাম'};
 const num=s=>{s=String(s).trim().replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c)).replace(/,/g,'');return s===''?0:/^\d{1,9}$/.test(s)?+s:NaN};
 const bn=n=>n.toLocaleString('bn-BD'),tk=n=>(n<0?'−':'')+'৳'+bn(Math.abs(n));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -72,6 +72,8 @@ function walk(d){let box=d.box0||0,bk=d.bk0,due=0,base=d.bk0+box,exp=0,put=0,bad
   if(t.type==='pay'){due-=a;box-=a}
   if(t.type==='exp'){exp+=a;box-=a}
   if(t.type==='put'){put+=a;box+=a}
+  if(t.type==='hand'){bk-=a+t.ch;exp+=t.ch;put-=a}
+  if(t.type==='give'){box-=a;put-=a}
   if(t.type==='close'){r.total=t.mode==='new'?a+Math.max(0,box):a;r.work=r.total+bk-due-base+exp-put;
    r.paid=t.pay?Math.max(0,Math.min(due,r.total)):0;due-=r.paid;const rest=r.total-r.paid,keep=t.home?Math.min(Math.max(0,due),rest):rest;r.home=rest-keep;r.keep=box=keep;base=keep+bk-due;
    const x=days[t.date]||(days[t.date]={am:0,pm:0,exp:0});x[t.shift]+=r.work;x.exp+=exp;exp=put=0}
@@ -82,6 +84,7 @@ function walk(d){let box=d.box0||0,bk=d.bk0,due=0,base=d.bk0+box,exp=0,put=0,bad
 const nice=(d,o={day:'numeric',month:'long',year:'numeric'})=>new Date(d+'T12:00').toLocaleDateString('bn-BD',o);
 const move=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return iso(x)};
 const agent=()=>db.agent||'বিকাশওয়ালা ভাই';
+const owner=()=>db.owner||'মালিক';
 const info=r=>[r.t.type==='close'?(r.t.shift==='am'?'সকাল':'রাত')+' · কাজ '+tk(r.work)+(r.t.mode==='new'?' · নতুন '+tk(r.t.amt):'')+(r.paid?' · শোধ '+tk(r.paid):'')+(r.t.home?' · বাড়ি নিলাম '+tk(r.home):' · বক্সে রাখলাম'):r.t.ch?'চার্জ '+tk(r.t.ch):'',r.t.note||''].filter(Boolean).join(' · ');
 const sumDay=(w,d)=>w.days[d]||{am:0,pm:0,exp:0};
 function render(){const a=agent();N.take=a+' টাকা দিল';N.pay=a+'কে ক্যাশ দিলাম';
@@ -90,18 +93,18 @@ function render(){const a=agent();N.take=a+' টাকা দিল';N.pay=a+'�
  $('shop').textContent=db.shop;$('dl').textContent=nice(day,{weekday:'short',day:'numeric',month:'long'});
  $('total').textContent=tk(x.am+x.pm);$('am').textContent=tk(x.am);$('pm').textContent=tk(x.pm);$('bk').textContent=tk(w.bk);$('cb').textContent=tk(w.box);$('due').textContent=tk(w.due);$('dn2').textContent=a+' পাবে';
  let last=-1;w.rows.forEach((r,i)=>{if(r.t.type==='close')last=i});$('pend').textContent=w.rows.length-1>last?'নতুন লেখা হিসাব পরের গণনায় যোগ হবে':'';
- $('acts').innerHTML=[['take','বিকাশে ঢুকলো'],['pay','পাওনা শোধ'],['fee','বিকাশ থেকে'],['cust','কাজের বিল'],['out','তুলে বক্সে রাখলাম'],['exp','ক্যাশ বক্স থেকে'],['put','কাজের আয় নয়']].map(([k,h])=>`<button data-k="${k}">${esc(N[k])}<small>${h}</small></button>`).join('');
+ $('acts').innerHTML=[['take','বিকাশে ঢুকলো'],['pay','পাওনা শোধ'],['fee','বিকাশ থেকে'],['hand','শুধু টাকা সরানো'],['cust','কাজের বিল'],['out','তুলে বক্সে রাখলাম'],['exp','ক্যাশ বক্স থেকে'],['put','কাজের আয় নয়']].map(([k,h])=>`<button data-k="${k}">${esc(N[k])}<small>${h}</small></button>`).join('');
  const ds=[6,5,4,3,2,1,0].map(n=>move(day,-n)),v=ds.map(d=>{const y=sumDay(w,d);return y.am+y.pm}),max=Math.max(1,...v);
  $('week').innerHTML=ds.map((d,i)=>`<button data-d="${d}" class="${d===day?'on':''}" aria-label="${nice(d)} ${tk(v[i])}"><i><u style="height:${Math.max(0,v[i])/max*100}%"></u></i><span>${['রবি','সোম','মঙ্গল','বুধ','বৃহঃ','শুক্র','শনি'][new Date(d+'T12:00').getDay()]}</span></button>`).join('');
  $('wsum').textContent='৭ দিনে মোট কাজ '+tk(v.reduce((p,q)=>p+q,0));
  $('list').innerHTML=rows.reverse().map(r=>`<div class="li" data-id="${r.t.id}"><span>${esc(N[r.t.type])}<small>${esc(r.t.time+' · '+info(r))}</small></span><b>${tk(r.total??r.t.amt)}</b></div>`).join('')||'<div class="li"><span>এখনো কিছু লেখা হয়নি।<small>বেলা শেষে নিচের “টাকা গুনুন” চাপুন।</small></span></div>';
  let b=0;try{b=+localStorage.getItem('dokan-bk')||0}catch(e){}$('bak').hidden=db.tx.length<10||Date.now()-b<7*864e5}
 const close=()=>$('dlg').close();
-function open(h){$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()}
+function open(h){$('dlg').oninput=$('dlg').onchange=null;$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal()}
 const field=(id,l,v='',m='numeric')=>`<label for="${id}">${l}</label><input id="${id}" inputmode="${m}" value="${esc(v)}" autocomplete="off">`;
 const btns='<div class="two"><button id="x">বাতিল</button><button class="pri" id="ok">সেভ করুন</button></div>';
 function commit(d){const b=walk(d).bad;if(b){alert(b);return}if(save(d)){close();render()}}
-function form(type,old){const C=type==='close',t=old||{id:Date.now().toString(36),type,date:$('day').value,time:new Date().toTimeString().slice(0,5),amt:type==='pay'?walk(db).due:0,ch:0,shift:new Date().getHours()<16&&!db.tx.some(x=>x.type==='close'&&x.date===$('day').value&&x.shift==='am')?'am':'pm',home:false};
+function form(type,old){const C=type==='close',t=old||{id:Date.now().toString(36),type,date:$('day').value,time:new Date().toTimeString().slice(0,5),amt:type==='pay'?walk(db).due:type==='hand'?walk(db).bk:0,ch:0,shift:new Date().getHours()<16&&!db.tx.some(x=>x.type==='close'&&x.date===$('day').value&&x.shift==='am')?'am':'pm',home:false};
  const sorted=[...db.tx].sort((a,b)=>a.date.localeCompare(b.date)),prior=old?sorted.slice(0,sorted.findIndex(x=>x.id===t.id)):sorted.filter(x=>x.date<=t.date),before=walk({...db,tx:prior}),had=Math.max(0,before.box);
  const radio=(name,v,txt,on)=>`<label class="opt"><input type="radio" name="${name}" value="${v}"${on?' checked':''}><span>${txt}</span></label>`;
  const pick=n=>$('dlg').querySelector(`[name=${n}]:checked`)?.value;
@@ -109,7 +112,7 @@ function form(type,old){const C=type==='close',t=old||{id:Date.now().toString(36
  if(C)h+='<small>শুধু বড় নোট গুনুন। কোন নোট কয়টি লিখুন, অথবা নিচে সরাসরি মোট লিখুন।</small><div class="two">'+[1000,500,200,100,50].map(n=>`<input inputmode="numeric" data-n="${n}" placeholder="৳${bn(n)} কয়টি">`).join('')+'</div>';
  if(C&&had)h+=`<label>আগের ${tk(had)} বক্সে থাকার কথা। আপনি কী গুনছেন?</label>`+radio('md','all','বক্সের সব টাকা (আগের টাকা সহ)',old&&t.mode!=='new')+radio('md','new','শুধু নতুন টাকা (আগের টাকা বাদে)',t.mode==='new');
  h+=field('amt',C?'যত টাকা গুনলেন':'কত টাকা',old||t.amt?t.amt:'');h+=field('note','নোট (না লিখলেও চলবে)',t.note||'','text');
- if(type==='out')h+=field('ch','ক্যাশ আউট চার্জ',t.ch||'');
+ if(type==='out'||type==='hand')h+=field('ch',type==='hand'?'পাঠানোর চার্জ (না থাকলে ফাঁকা)':'ক্যাশ আউট চার্জ',t.ch||'');
  if(C){h+=`<label for="sh">কোন বেলা</label><select id="sh"><option value="am">সকাল–দুপুর</option><option value="pm">বিকেল–রাত</option></select>`;
   if(before.due>0)h+=`<label>${esc(agent())} পাবে ${tk(before.due)}</label>`+radio('py','','পরে দেব',!t.pay)+radio('py','1','এখনই এই টাকা থেকে শোধ দিলাম',t.pay);
   h+='<label>বাকি টাকা কোথায়?</label>'+radio('hm','','ক্যাশ বক্সেই থাকলো',!t.home)+radio('hm','1','বাড়ি নিলাম (বাকি পাওনা থাকলে সেটা বক্সে রেখে)',t.home)+'<div id="pv"></div>'}
@@ -140,7 +143,7 @@ function pdf(from,to,R){const pages=[];let c,g,y;
  row(['সর্বমোট',tk(R.am),tk(R.pm),tk(R.exp),tk(R.sum)],{bg:'#e6f2ec',b:1});
  const pair=(l,v,b)=>{need(52);text(l,80,y+34,760,28,'#13241d','left',b?'bold':'');text(v,1160,y+34,300,28,'#13241d','right','bold');box(60,y+50,1120,2,'#e0e8e4');y+=52};
  const title=s=>{need(150);y+=34;text(s,60,y+30,1100,34,'#c2185b','left','bold');y+=54};
- title('বিকাশ');pair(N.take,tk(R.take));pair(N.pay,tk(R.pay));pair('অনলাইন ফি দিলাম',tk(R.fee));pair('কাস্টমার বিকাশে দিল',tk(R.cust));pair(nice(to)+' শেষে বিকাশে ছিল',tk(R.bk),1);pair(nice(to)+' শেষে '+agent()+' পাবে',tk(R.due),1);
+ title('বিকাশ');pair(N.take,tk(R.take));pair(N.pay,tk(R.pay));pair('অনলাইন ফি দিলাম',tk(R.fee));pair('কাস্টমার বিকাশে দিল',tk(R.cust));if(R.hand)pair('মালিকের বিকাশে পাঠালাম (খরচ নয়)',tk(R.hand));pair(nice(to)+' শেষে বিকাশে ছিল',tk(R.bk),1);pair(nice(to)+' শেষে '+agent()+' পাবে',tk(R.due),1);
  title('বিস্তারিত লেনদেন');
  for(const r of R.rows){g.font='28px sans-serif';const lines=[''];
   for(const ch of new Intl.Segmenter('bn').segment(nice(r.t.date,{day:'numeric',month:'short'})+' '+r.t.time+' · '+N[r.t.type]+(info(r)?' · '+info(r):''))){const l=lines[lines.length-1]+ch.segment;if(g.measureText(l).width>840)lines.push(ch.segment);else lines[lines.length-1]=l}
@@ -159,12 +162,15 @@ function output(name,data){open('<h2>PDF তৈরি হয়েছে</h2><di
  const fail=e=>{if(!/cancel/i.test(e&&e.message))alert('হয়নি: '+(e&&e.message)+'\n“শেয়ার” দিয়ে চেষ্টা করুন।')};
  $('dn').onclick=async()=>{if(!P.Filesystem)return web(name,'data:application/pdf;base64,'+data);try{await P.Filesystem.requestPermissions();await P.Filesystem.writeFile({path:name,data,directory:'DOCUMENTS'});alert('Documents ফোল্ডারে সেভ হয়েছে:\n'+name)}catch(e){fail(e)}};
  $('sr').onclick=()=>P.Share?share(name,data).catch(fail):web(name,'data:application/pdf;base64,'+data)}
-function range(from,to){const w=walk({...db,tx:db.tx.filter(t=>t.date<=to)}),rows=w.rows.filter(r=>r.t.date>=from);
+function range(from,to){const pre=walk({...db,tx:db.tx.filter(t=>t.date<from)});const w=walk({...db,tx:db.tx.filter(t=>t.date<=to)}),rows=w.rows.filter(r=>r.t.date>=from);
  const R={rows,bk:w.bk,due:w.due,am:0,pm:0,exp:0,take:0,pay:0,fee:0,cust:0,days:Object.keys(w.days).filter(d=>d>=from).sort().map(d=>({d,...w.days[d]}))};
  for(const d of R.days){R.am+=d.am;R.pm+=d.pm;R.exp+=d.exp}R.sum=R.am+R.pm;
- for(const r of rows)if(['take','pay','fee','cust'].includes(r.t.type))R[r.t.type]+=r.t.amt;for(const r of rows)R.pay+=r.paid||0;return R}
+ for(const r of rows)if(['take','pay','fee','cust'].includes(r.t.type))R[r.t.type]+=r.t.amt;for(const r of rows)R.pay+=r.paid||0;
+ Object.assign(R,{bk0:pre.bk,box:w.box,out:0,hand:0,give:0,shopx:0,home:0});
+ for(const{t,home}of rows){if(t.type==='out')R.out+=t.amt+t.ch;if(t.type==='hand')R.hand+=t.amt+t.ch;if(t.type==='give')R.give+=t.amt;if(t.type==='exp')R.shopx+=t.amt;R.home+=home||0}
+ return R}
 function report(from,to){if(!from||!to)return;if(from>to)[from,to]=[to,from];const R=range(from,to),end=$('day').value;
- open(`<h2>রিপোর্ট</h2><div class="chips">${[['১ দিন',0],['২ দিন',1],['৩ দিন',2],['৭ দিন',6],['১৫ দিন',14],['এই মাস','m']].map(([l,n])=>`<button data-n="${n}">${l}</button>`).join('')}</div><div class="two"><label>শুরু<input type="date" id="f" value="${from}"></label><label>শেষ<input type="date" id="t" value="${to}"></label></div><div class="hero" style="margin-top:12px">${nice(from)}${from===to?'':' – '+nice(to)}<b>${tk(R.sum)}</b><small>খরচ ${tk(R.exp)} · থাকলো ${tk(R.sum-R.exp)}</small></div><div class="card" style="margin-top:10px">${R.days.map(d=>`<div class="li"><span>${nice(d.d,{day:'numeric',month:'long'})}<small>সকাল ${tk(d.am)} · রাত ${tk(d.pm)}</small></span><b>${tk(d.am+d.pm)}</b></div>`).join('')||'<div class="li">এই সময়ে কোনো গণনা নেই।</div>'}</div><div class="two"><button id="x">বন্ধ</button><button class="pri" id="mk">PDF বানান</button></div>`);
+ open(`<h2>রিপোর্ট</h2><div class="chips">${[['১ দিন',0],['২ দিন',1],['৩ দিন',2],['৭ দিন',6],['১৫ দিন',14],['এই মাস','m']].map(([l,n])=>`<button data-n="${n}">${l}</button>`).join('')}</div><div class="two"><label>শুরু<input type="date" id="f" value="${from}"></label><label>শেষ<input type="date" id="t" value="${to}"></label></div><div class="hero" style="margin-top:12px">${nice(from)}${from===to?'':' – '+nice(to)}<b>${tk(R.sum)}</b><small>খরচ ${tk(R.exp)} · থাকলো ${tk(R.sum-R.exp)}</small></div><div class="card" style="margin-top:10px">${R.days.map(d=>`<div class="li"><span>${nice(d.d,{day:'numeric',month:'long'})}<small>সকাল ${tk(d.am)} · রাত ${tk(d.pm)}</small></span><b>${tk(d.am+d.pm)}</b></div>`).join('')||'<div class="li">এই সময়ে কোনো গণনা নেই।</div>'}</div>${R.hand?`<small style="margin-top:10px">মালিকের বিকাশে পাঠানো হয়েছে ${tk(R.hand)}। এটা খরচ বা ক্ষতি নয়, শুধু টাকার জায়গা বদলেছে।</small>`:''}<div class="two"><button id="x">বন্ধ</button><button class="pri" id="mk">PDF বানান</button></div>`);
  $('x').onclick=close;$('f').onchange=$('t').onchange=()=>report($('f').value,$('t').value);
  $('dlg').querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=b.dataset.n;report(n==='m'?end.slice(0,8)+'01':move(end,-n),end)});
  $('mk').onclick=()=>output(`hisab-${from}-${to}-${Date.now()%100000}.pdf`,pdf(from,to,R))}
