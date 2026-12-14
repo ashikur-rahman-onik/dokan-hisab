@@ -56,21 +56,22 @@ jobs:
           npx cap add android
           sed -i "s/versionCode 1$/versionCode ${GITHUB_RUN_NUMBER}/" android/app/build.gradle
 
+      # Vector icon: needs no extra tool on the build server
       - name: App icon
         run: |
-          cd app/android/app/src/main/res
-          rm -rf mipmap-anydpi-v26
-          convert -size 512x512 xc:none \
-            -fill '#0b5d44' -draw 'roundrectangle 0,0 511,511 110,110' \
-            -fill white -draw 'roundrectangle 96,150 416,380 28,28' \
-            -fill '#c81e5b' -draw 'roundrectangle 290,225 440,305 24,24' \
-            -fill white -draw 'circle 330,265 330,282' \
-            -fill '#0b5d44' -draw 'rectangle 140,190 270,210' /tmp/icon.png
-          for d in mipmap-*; do
-            for f in "$d"/ic_launcher*.png; do
-              convert /tmp/icon.png -resize "$(identify -format '%wx%h' "$f")" "$f"
-            done
-          done
+          cd app/android/app/src/main
+          mkdir -p res/drawable
+          cat > res/drawable/app_icon.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="512" android:viewportHeight="512">
+            <path android:fillColor="#0b5d44" android:pathData="M110,0H402Q512,0 512,110V402Q512,512 402,512H110Q0,512 0,402V110Q0,0 110,0Z"/>
+            <path android:fillColor="#ffffff" android:pathData="M96,150H416V380H96Z"/>
+            <path android:fillColor="#0b5d44" android:pathData="M140,190H270V212H140Z"/>
+            <path android:fillColor="#c81e5b" android:pathData="M290,225H440V305H290Z"/>
+            <path android:fillColor="#ffffff" android:pathData="M313,265a17,17 0 1,0 34,0a17,17 0 1,0 -34,0"/>
+          </vector>
+          EOF
+          sed -i 's#@mipmap/ic_launcher_round#@drawable/app_icon#; s#@mipmap/ic_launcher"#@drawable/app_icon"#' AndroidManifest.xml
+          grep -q '@drawable/app_icon' AndroidManifest.xml
 
       - name: Build
         run: |
